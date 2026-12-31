@@ -26,6 +26,13 @@ Use the same `HERDR_APP_HOME` value for `herdr-app status`, `herdr-app shot`,
   `Uncommitted` / `Branch` switch. `Branch` mode compares `HEAD` with the
   repository's default branch (`origin/HEAD`, then `origin/main`,
   `origin/master`, `main`, or `master`).
+- `mods/file-editor` is the Herdr Power Tools File Editor pane. It edits and
+  previews files in a split beside the terminal and binds its commands under
+  `mod:file-editor` / `mod:file-editor > Input` in `keys.json`.
+- `mods/editor-links` is the companion link handler bound in
+  `layouts/main-edited.json`'s root `link_handlers`. Cmd-clicking a task file
+  path opens it in the tab's `file-editor` pane at the requested line/column.
+  The package requires both mods; it opens nothing until a file link is clicked.
 - `layouts/main-edited.json` is the personal main layout. Its Files panel uses
   `files-edited`, and its Changes panel uses `branch-changes`.
 - `mods/fullscreen-shortcut` supplies the `fullscreen-shortcut.toggle` command
@@ -51,6 +58,8 @@ Use the same `HERDR_APP_HOME` value for `herdr-app status`, `herdr-app shot`,
   HERDR_APP_HOME="$PWD" herdr-app check mods/files-edited
   HERDR_APP_HOME="$PWD" herdr-app check mods/branch-changes
   HERDR_APP_HOME="$PWD" herdr-app check mods/fullscreen-shortcut
+  HERDR_APP_HOME="$PWD" herdr-app check mods/file-editor
+  HERDR_APP_HOME="$PWD" herdr-app check mods/editor-links
   ```
 
 - Live sockets, lock files, and telemetry counters are runtime state and should

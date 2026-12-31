@@ -209,6 +209,9 @@
     12,
     16
   ],
+  "link_handlers": [
+    "editor-links"
+  ],
   "background": "chrome",
   "terminal_padding": [
     6,
