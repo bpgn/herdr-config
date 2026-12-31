@@ -209,9 +209,6 @@
     12,
     16
   ],
-  "link_handlers": [
-    "editor-links"
-  ],
   "background": "chrome",
   "terminal_padding": [
     6,
@@ -390,7 +387,7 @@
                           "id": "files",
                           "type": "block",
                           "content": {
-                            "mod": "files-edited",
+                            "mod": "files",
                             "props": {
                               "bare": true
                             }
@@ -400,7 +397,7 @@
                           "id": "changes",
                           "type": "block",
                           "content": {
-                            "mod": "branch-changes",
+                            "mod": "changes",
                             "props": {
                               "bare": true
                             }

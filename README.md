@@ -6,7 +6,7 @@ Work in ~/.herdr/config after activation. Open Herdr and select main-edited with
 
     ./launch.sh do layout.switch '{"name":"main-edited"}'
 
-The layout uses files-edited for Material icons and branch-changes for comparing the working tree to the default branch's merge base. See AGENTS.local.md for details.
+The layout uses Herdr's shipped Files and Changes panels, the File Editor mod, and the fullscreen shortcut. See AGENTS.local.md for details.
 
 Add personal mod directories, layouts and themes to the allowlist in .gitignore. Check git status before committing. Herdr writes its own defaults and runtime files on launch. Keep these out of Git.
 

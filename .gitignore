@@ -12,10 +12,7 @@
 !/layouts/main-edited.json
 !/mods/
 /mods/*
-!/mods/files-edited/
-!/mods/branch-changes/
 !/mods/file-editor/
-!/mods/editor-links/
 !/themes/
 /themes/*
 .DS_Store
