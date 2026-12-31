@@ -70,7 +70,12 @@
     "ctrl-6": "space.select:6",
     "ctrl-7": "space.select:7",
     "ctrl-8": "space.select:8",
-    "ctrl-9": "space.select:9"
+    "ctrl-9": "space.select:9",
+    "cmd-i": "mod.open:new-chat",
+    "cmd-z": "file-explorer.undo",
+    "cmd-shift-f": "project-search.toggle",
+    "f4": "project-search.next",
+    "shift-f4": "project-search.prev"
   },
   "terminal": {
     "cmd-f": "terminal.search",
@@ -112,15 +117,37 @@
     "alt-f3": "file-editor.next-change",
     "alt-shift-f3": "file-editor.prev-change",
     "cmd-\\": "file-editor.split-right",
-    "cmd-alt-\\": "file-editor.other-side"
+    "cmd-alt-\\": "file-editor.other-side",
+    "cmd-shift-f": "file-editor.search-project"
   },
   "mod:file-editor > Input": {
     "cmd-f": "file-editor.find",
+    "cmd-shift-f": "file-editor.search-project",
     "ctrl-w": "file-editor.close",
     "cmd-w": "file-editor.close",
     "cmd-shift-v": "file-editor.preview",
     "cmd-\\": "file-editor.split-right",
     "cmd-alt-\\": "file-editor.other-side",
     "ctrl-shift-v": "file-editor.preview"
+  },
+  "mod:file-explorer": {
+    "cmd-alt-c": "file-explorer.copy-path",
+    "cmd-alt-shift-c": "file-explorer.copy-relative-path",
+    "cmd-backspace": "file-explorer.delete",
+    "cmd-alt-n": "file-explorer.new-file",
+    "cmd-alt-shift-n": "file-explorer.new-folder",
+    "f2": "file-explorer.rename"
+  },
+  "mod:project-search": {
+    "alt-up": "project-search.older",
+    "alt-down": "project-search.newer",
+    "cmd-alt-enter": "project-search.replace-all"
+  },
+  "mod:project-search > Input": {
+    "cmd-shift-f": "project-search.toggle",
+    "down": "project-search.list",
+    "tab": "project-search.tab",
+    "shift-tab": "project-search.back-tab",
+    "cmd-alt-enter": "project-search.replace-all"
   }
 }

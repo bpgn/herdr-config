@@ -18,7 +18,10 @@ for dir in "$target" "$default"; do
   fi
 done
 test -z "$(git -C "$src" status --porcelain)" || { echo "Commit changes first."; exit 1; }
-for item in mods/file-editor mods/fullscreen-shortcut layouts/main-edited.json keys.json; do
+for item in mods/file-editor mods/editor-links mods/file-explorer mods/git-panel \
+  mods/git-diff mods/project-search mods/automations mods/sheet-tabs-powertools \
+  mods/chat mods/new-chat mods/chat-agents mods/chat-side mods/chat-menu \
+  mods/fullscreen-shortcut layouts/main-edited.json keys.json; do
   diff -qr "$target/$item" "$src/$item" || { echo "Review changes in $item first."; exit 1; }
 done
 cmp "$default/keys.json" "$src/keys.json"
