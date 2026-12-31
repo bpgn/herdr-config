@@ -31,3 +31,7 @@
 *.error
 
 !/mods/fullscreen-shortcut/
+!/mods/new-menu-personal/
+
+# Machine-local: written by the herdr-chat installer with absolute paths.
+mods/chat/config.json

@@ -17,7 +17,7 @@
 //
 // The panel reads only while it is on screen (shows()), and writes only what ops.js lists.
 
-import { View, div, svg, PathBuilder } from "gpui-kit";
+import { View, div, svg, image, PathBuilder } from "gpui-kit";
 import { v_flex, h_flex, TextareaState, Textarea, InputState, ScrollHandle, Scrollbar, v_virtual_list, VirtualListScrollHandle } from "gpui-base";
 import { spaces, panes, focused, exec, pickFiles, readTextFile, watchFolder, theme, settings, props, openOverlay, nextCommand, run, shared, setShared, layout, checking, keys, window as app } from "herdr";
 import Menu, { any, height } from "./menu.js";
@@ -35,9 +35,11 @@ import * as git from "./git.js";
 import * as write from "./write.js";
 import * as checkout from "./checkout.js";
 import { sections, isFolded } from "./refs.js";
+import { treeRows } from "./tree.js";
 import { Rows } from "./rows.js";
 import { layout as lanes, TOP, MID } from "./lanes.js";
 import { prMethods } from "./pr-view.js";
+import { fileIcon } from "./file-icons.js";
 
 const MOD = "git-panel";
 // The diff pane and the editor: what they read in shared state.
@@ -113,6 +115,9 @@ function unwrap(text) {
 // How a repository stands, from its status: { branch, changes (files), ahead, behind }.
 const stands = (st) => ({ branch: st.branch, changes: new Set([...st.staged, ...st.unstaged].map((f) => f.path)).size, ahead: st.ahead, behind: st.behind });
 const markColor = (t, mark) => (mark === "A" ? t.ansi2 : mark === "D" || mark === "!" ? t.ansi1 : t.blocked);
+// The coloured icons of the Changes tree are the Material Icon Theme ones the file explorer uses
+// (file-explorer/icons.js), drawn with image() so their own colours show.
+const darkTheme = () => settings().dark !== false;
 const checkColor = (t, state) => (state === "fail" ? t.ansi1 : state === "running" ? t.working : state === "waiting" ? t.ansi4 : t.ansi2);
 // The same state in a word.
 const checkWord = (state) => (state === "fail" ? "failed" : state === "running" || state === "waiting" ? state : "passed");
@@ -252,6 +257,8 @@ export default class GitPanel extends View {
     const savedSection = p?.prSection ?? localStorage.getItem("prSection");
     this.prSection = ["overview", "comments", "checks"].includes(savedSection) ? savedSection : "overview";
     try { this.folded = JSON.parse(localStorage.getItem("folded") ?? "{}") ?? {}; } catch { this.folded = {}; }
+    // The folders put away in the Changes list: { path: true }.
+    try { this.foldedDirs = JSON.parse(localStorage.getItem("foldedDirs") ?? "{}") ?? {}; } catch { this.foldedDirs = {}; }
     // Which repository is shown for a folder, when it is not the one the folder is in:
     // { folder's key: top folder }. And who writes commit messages.
     try { this.choice = JSON.parse(localStorage.getItem("choice") ?? "{}") ?? {}; } catch { this.choice = {}; }
@@ -289,16 +296,14 @@ export default class GitPanel extends View {
     if (typeof p?.hot === "string") this.hot = p.hot;
     if (checking()) return;
     bindCommit(cx);
-    this.checkWriters(cx);
     cx.timer.every(TICK, (cx) => this.tick(cx));
     cx.spawn(async (cx) => {
       for (;;) {
         const c = await nextCommand();
-        if (c === "refresh") { this.checkWriters(cx, true); this.stale = true; this.prListAt = 0; this.prDetailAt = 0; this.refresh(cx); }
+        if (c === "refresh") { this.stale = true; this.prListAt = 0; this.prDetailAt = 0; this.refresh(cx); }
         else if (c === "fetch") this.ask({ op: "fetch" }, cx);
         else if (c === "pull") this.pull(cx);
         else if (c === "push") this.push(cx);
-        else if (c === "write") this.generate(cx);
         else if (c === "branches") this.branches();
         else if (c === "focus") this.takeKeys();
         else if (c === "commit" && C.hasKeyboard(this.input)) this.commit(cx);
@@ -1360,6 +1365,13 @@ export default class GitPanel extends View {
     this.remember("folded", JSON.stringify(this.folded));
   }
 
+  // A folder of the Changes list: open, unless it was put away.
+  dirFolded(path) { return this.foldedDirs?.[path] === true; }
+  foldDir(path) {
+    this.foldedDirs = { ...this.foldedDirs, [path]: !this.dirFolded(path) };
+    this.remember("foldedDirs", JSON.stringify(this.foldedDirs));
+  }
+
   // The Refs view's filter, set from here: the field says nothing of a value it was given.
   filter(text) {
     this.query = text;
@@ -1676,9 +1688,7 @@ export default class GitPanel extends View {
           .when(Boolean(note.checkout), (x) => x.child(this.button(t, "git-note-checkout", ICON("open"), `Find an open terminal on ${note.checkout}`,
             (cx) => { if (this.note === note) this.ask({ op: "open-checkout", branch: note.checkout }, cx); }, { label: "Go to open checkout" }).self_start()))
           .when(Boolean(note.refresh), (x) => x.child(this.button(t, "git-note-refresh", ICON("refresh"), "Refresh this repository",
-            (cx) => { if (this.note === note) { this.note = null; this.refresh(cx); } }, { label: "Refresh" }).self_start()))
-          .when(Boolean(note.writer && note.error), (x) => x.child(this.button(t, "git-note-writer", ICON("write"), "Choose commit-message writer",
-            (cx) => this.chooseWriter(cx), { label: "Choose writer" }).self_start())))
+            (cx) => { if (this.note === note) { this.note = null; this.refresh(cx); } }, { label: "Refresh" }).self_start())))
         .when(Boolean(note.error), (x) => x.child(C.icon(t, "git-note-x", CHROME("x"), "Dismiss", () => { this.note = null; }, { place: "row" })))));
   }
 
@@ -1874,18 +1884,38 @@ export default class GitPanel extends View {
 
   // One file of a list in the detail: its mark, its name, its folder, and how much changed.
   // `o.act` is a button shown while the pointer is on the row. `o.on`: the row is marked.
+  // `o.depth`: the file sits under that many folders of the Changes list (see folderRow()), so it
+  // is indented, its own icon (the Material Icon Theme one the file explorer uses) is on the
+  // left and its mark (A, M, D) is on the right end; its folder is not said again.
   file(t, id, f, o) {
-    const hot = this.hot === id, dir = parent(f.path);
-    return h_flex().id(id).h(ROW).flex_none().px(8).gap(7).items_center().rounded(7).cursor_pointer().when(Boolean(o.on), (e) => e.bg(t.selected)).hover((s) => s.bg(t.hover))
+    const hot = this.hot === id, dir = parent(f.path), tree = o.depth !== undefined;
+    return h_flex().id(id).h(ROW).flex_none().pl(tree ? 8 + o.depth * 14 : 8).pr(8).gap(7).items_center().rounded(7).cursor_pointer().when(Boolean(o.on), (e) => e.bg(t.selected)).hover((s) => s.bg(t.hover))
       .on_click((_e, cx) => { if (this.settled()) o.click(cx); cx.notify(); })
       .on_mouse_down("right", () => o.menu?.())
       .on_hover((hovered, cx) => { if (hovered) this.hot = id; else if (this.hot === id) this.hot = null; cx.notify(); })
-      .child(div().w(10).flex_none().text_size(11).text_color(markColor(t, f.mark)).child(f.mark))
+      .when(tree, (e) => e.child(image(fileIcon(base(f.path), dir ? base(dir) : undefined, darkTheme())).size(14).flex_none()))
+      .when(!tree, (e) => e.child(div().w(10).flex_none().text_size(11).text_color(markColor(t, f.mark)).child(f.mark)))
       .child(div().flex_none().max_w(190).truncate().child(base(f.path)))
-      .child(div().flex_1().min_w(0).truncate().text_size(11).text_color(t.dim).child(dir))
+      .when(tree, (e) => e.child(div().flex_1()))
+      .when(!tree, (e) => e.child(div().flex_1().min_w(0).truncate().text_size(11).text_color(t.dim).child(dir)))
       .when(hot && Boolean(o.act), (e) => e.child(this.button(t, `${id}-act`, o.act.icon, o.act.tip, o.act.run, { place: "row" })))
       .when(!(hot && o.act) && f.add > 0, (e) => e.child(div().flex_none().text_size(11).text_color(t.ansi2).child(`+${f.add}`)))
-      .when(!(hot && o.act) && f.del > 0, (e) => e.child(div().flex_none().text_size(11).text_color(t.ansi1).child(`−${f.del}`)));
+      .when(!(hot && o.act) && f.del > 0, (e) => e.child(div().flex_none().text_size(11).text_color(t.ansi1).child(`−${f.del}`)))
+      .when(tree, (e) => e.child(div().flex_none().w(10).text_size(11).text_color(markColor(t, f.mark)).child(f.mark)));
+  }
+
+  // A folder of the Changes list: its chevron, its name (a run of folders that hold only one
+  // another as one, "docs/guides") and how many files are under it. A click folds it or opens
+  // it again; the chevron is drawn by the heading's own control.
+  folderRow(t, id, e, click, on) {
+    return h_flex().id(id).h(ROW).flex_none().pl(8 + e.depth * 14).pr(8).gap(6).items_center().rounded(7).cursor_pointer()
+      .when(Boolean(on), (x) => x.bg(t.selected)).hover((s) => s.bg(t.hover))
+      .on_click((_e, cx) => { if (this.settled()) click(cx); cx.notify(); })
+      .child(C.chevron(t, e.open))
+      .child(svg(CHROME("folder")).size(12).flex_none().text_color(t.dim))
+      .child(div().min_w(0).truncate().text_color(t.dim).child(e.name))
+      .child(div().flex_1())
+      .child(div().flex_none().text_size(11).text_color(t.dim).child(String(e.count)));
   }
 
   // Begins one of the two lists of the lower half, before anything in it is drawn: Tab stops at the
@@ -1924,23 +1954,6 @@ export default class GitPanel extends View {
     return panes().some((p) => p.tab === tab && p.mod === DIFF) ? `${s.group}:${s.path}` : null;
   }
 
-  writerButton(t, total) {
-    const who = this.writing?.who ?? this.chosenWriter;
-    this.displayedWriter = this.checkingWriters ? null : who?.id;
-    const problem = this.writing ? null : this.writerProblem(who);
-    const label = this.checkingWriters && !this.writing ? "Checking writers…" : who?.label ?? "Set up writer";
-    const tip = this.writing ? `${who.label} is writing…` : problem ?? `Send the diff to ${who.label}. Right-click to choose who writes`;
-    return h_flex().min_w(0).items_center()
-      .child(C.tool(t, "git-write", h_flex().min_w(0).gap(5).items_center()
-        .when(Boolean(who), (e) => e.child(svg(who.icon ?? ICON(who.tool)).size(11).flex_none()
-          .when(Boolean(who.color), (icon) => icon.text_color(who.color))))
-        .child(div().min_w(0).truncate().child(label)), (cx) => this.generate(cx),
-      { icon: ICON("write"), spin: Boolean(this.writing), tip, off: !total && !this.writing, still: Boolean(this.writing || this.checkingWriters) })
-        .min_w(0).flex_shrink(1).when(Boolean(this.writing), (e) => e.text_color(t.accent))
-        .on_mouse_down("right", (_e, cx) => { this.chooseWriter(cx); cx.notify(); }))
-      .child(this.button(t, "git-choose-writer", CHROME("chevron-down"), this.picking ? "Asking for models…" : "Choose commit-message writer", (cx) => this.chooseWriter(cx), { spin: Boolean(this.picking) }));
-  }
-
   work(t) {
     const st = this.status, here = { branch: st.branch };
     const total = st.staged.length + st.unstaged.length;
@@ -1952,44 +1965,56 @@ export default class GitPanel extends View {
     const to = this.pushTarget(), h = this.current();
     const offering = Boolean(this.offer && !this.message.trim() && to && h && h.sha === st.oid && (st.ahead > 0 || to.track) && !this.state);
     const rows = [], idOf = (group, f) => `${group}:${f.path}`;
-    const keys = this.openFiles(this.lists.work, "work", ["staged", "unstaged"].flatMap((group) => st[group].slice(0, FILES).map((f) => idOf(group, f))));
-    const list = (group, files) => files.slice(0, FILES).map((f, i) => {
-      const menu = (refocus) => this.menu({ kind: "file", path: f.path, mark: f.mark, untracked: Boolean(f.untracked), staged: group === "staged", work: true, both: st.staged.some((x) => x.path === f.path) && st.unstaged.some((x) => x.path === f.path) }, refocus);
-      const act = f.mark === "!" ? null : group === "staged"
-        ? { icon: CHROME("minus"), tip: "Unstage (Space)", run: (cx) => this.ask({ op: "unstage", paths: [f.path], expect: here }, cx) }
-        : { icon: CHROME("plus"), tip: "Stage (Space)", run: (cx) => this.ask({ op: "stage", paths: [f.path], expect: here }, cx) };
-      return this.file(t, `git-w-${group}-${i}`, { ...f, ...(this.stats[group][f.path] ?? {}) }, {
-        on: keys.lit(idOf(group, f)),
-        click: keys.add({ id: idOf(group, f), child: rows.length + i, click: () => this.show(f.path, group), acts: { m: () => menu(true), ...(act && { space: this.byKey(act.run) }) } }),
-        menu, act,
-      });
-    });
+    // The files as a tree of folders (tree.js), with the folders that were put away folded.
+    const entries = {};
+    for (const group of ["staged", "unstaged"]) entries[group] = treeRows(st[group].slice(0, FILES), this.foldedDirs);
+    const keys = this.openFiles(this.lists.work, "work", ["staged", "unstaged"].flatMap((group) => entries[group].filter((e) => e.kind === "file").map((e) => idOf(group, e.file))));
+    // A group's rows, folders first. `heads[d]` is the row of the folder at depth d: Left on a
+    // file goes to the folder it sits under.
+    const list = (group) => {
+      const out = [], heads = [];
+      for (const e of entries[group]) {
+        if (e.kind === "dir") {
+          const id = `dir:${group}:${e.path}`;
+          const fold = keys.add({ id, child: rows.length + out.length, open: e.open, fold: () => this.foldDir(e.path) });
+          heads[e.depth] = keys.rows.length - 1;
+          heads.length = e.depth + 1;
+          out.push(this.folderRow(t, id, e, fold, keys.lit(id)));
+          continue;
+        }
+        const f = e.file;
+        const menu = (refocus) => this.menu({ kind: "file", path: f.path, mark: f.mark, untracked: Boolean(f.untracked), staged: group === "staged", work: true, both: st.staged.some((x) => x.path === f.path) && st.unstaged.some((x) => x.path === f.path) }, refocus);
+        const act = f.mark === "!" ? null : group === "staged"
+          ? { icon: CHROME("minus"), tip: "Unstage (Space)", run: (cx) => this.ask({ op: "unstage", paths: [f.path], expect: here }, cx) }
+          : { icon: CHROME("plus"), tip: "Stage (Space)", run: (cx) => this.ask({ op: "stage", paths: [f.path], expect: here }, cx) };
+        const id = idOf(group, f);
+        const click = keys.add({ id, child: rows.length + out.length, head: e.depth > 0 ? heads[e.depth - 1] : undefined, click: () => this.show(f.path, group), acts: { m: () => menu(true), ...(act && { space: this.byKey(act.run) }) } });
+        out.push(this.file(t, `git-w-${group}-${f.path}`, { ...f, ...(this.stats[group][f.path] ?? {}) }, { on: keys.lit(id), click, menu, act, depth: e.depth }));
+      }
+      return out;
+    };
     const more = (files) => (files.length > FILES ? [div().px(8).h(22).text_size(11).text_color(t.dim).child(`and ${files.length - FILES} more`)] : []);
     if (st.staged.length) {
       rows.push(C.heading(t, "git-staged", "Staged", st.staged.length)
         .child(this.button(t, "git-unstage-all", CHROME("minus"), "Unstage all", (cx) => this.ask({ op: "unstage", expect: here }, cx))));
-      rows.push(...list("staged", st.staged), ...more(st.staged));
+      rows.push(...list("staged"), ...more(st.staged));
     }
     if (st.unstaged.length) {
       rows.push(C.heading(t, "git-unstaged", st.staged.length ? "Not staged" : "Changes", st.unstaged.length)
         .when(!this.repo, e => e.child(this.button(t, "git-stash-all", ICON("stash"), "Stash all", (cx) => this.ask({ op: "stash", expect: here }, cx))))
         .child(this.button(t, "git-stage-all", CHROME("plus"), "Stage all", (cx) => this.ask({ op: "stage", expect: here }, cx))));
-      rows.push(...list("unstaged", st.unstaged), ...more(st.unstaged));
+      rows.push(...list("unstaged"), ...more(st.unstaged));
     }
     if (!total) rows.push(C.message(t, "Committed. Nothing else to commit."));
     return v_flex().size_full().min_h(0)
       .child(this.closeFiles(keys, "git-work-files", div().flex_1().min_h(0).relative())
         .child(v_flex().id("git-work").absolute().inset_0().overflow_y_scroll().track_scroll(keys.scroll).p(6).children(rows))
         .child(Scrollbar.vertical("git-work").absolute().inset_0()))
-      .when(Boolean(this.drafts.get(this.draftKey)?.suggestion), el => el.child(
-        h_flex().px(10).pt(4).child(this.button(t, "git-use-generated", ICON("write"), "Replace the draft with the generated message",
-          () => this.useGenerated(), { label: "Use generated message" }))))
       .child(v_flex().flex_none().px(10).pt(10).border_t(1).border_color(t.border)
         .child(h_flex().id("git-message").key_context("GitCommitMessage").min_w(0).min_h(32).px(10).py(6).items_start().rounded(8).border_1().border_color(C.hasKeyboard(this.input) ? t.accent : t.border).cursor_text()
           .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
           .child(div().flex_1().min_w(0).child(Textarea.new(this.input).w_full().text_size(12).text_color(t.foreground)))))
-      .child(h_flex().flex_none().px(10).py(8).gap(6).items_center().justify_between()
-        .child(this.writerButton(t, total))
+      .child(h_flex().flex_none().px(10).py(8).gap(6).items_center().justify_end()
         .child(offering
           ? C.button(t, "git-offer-push", this.busy === "push" ? "Pushing…" : st.ahead ? `Push ↑${st.ahead}` : "Push", (cx) => this.push(cx),
             { kind: "primary", tip: `Push to ${to.label}`, still: Boolean(this.busy) })
@@ -2160,10 +2185,15 @@ export default class GitPanel extends View {
     else if (this.handle.is_focused()) this.inFiles = false;
     this.filesDrawn = false;
     if (this.view !== "graph") this.graphKeys = false;
-    // Under the Refs list only for a stash, whose files the list can't show: a branch's row says what
-    // its commit is, and the list has the panel's height for itself. Built before the rest: Tab goes
-    // through the controls in the order they are built, and from the upper list it goes to this one.
-    const under = this.root && (this.view === "graph" || (this.view === "refs" && this.sel?.kind === "stash")) ? this.detail(t) : null;
+    // The lower half: in the PR tab it is the Changes (the uncommitted files and the commit box),
+    // whatever was selected in the graph before. In the Graph tab it is what is selected there;
+    // in Refs it is there only for a stash, whose files the list can't show. Built before the
+    // rest: Tab goes through the controls in the order they are built, and from the upper list
+    // it goes to this one.
+    const under = !this.root ? null
+      : this.view === "pr" ? this.work(t)
+      : this.view === "graph" || this.sel?.kind === "stash" ? this.detail(t)
+      : null;
     const el = v_flex().id("git-panel").size_full().min_h(0).overflow_hidden().text_color(t.foreground).text_size(12.5)
       .when(!bare, (e) => e.rounded(10).bg(t.background).border_1().border_color(t.border))
       .track_focus(this.handle)

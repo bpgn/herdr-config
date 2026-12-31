@@ -4,7 +4,7 @@ After activation, edit `~/.herdr/config`. The default app home links there.
 Run commands with:
 
 ```sh
-HERDR_APP_HOME=~/.herdr/config herdr-app
+HERDR_APP_HOME="$HOME/.herdr/config" herdr-app
 ```
 
 The local `launch.sh` wrapper sets this variable automatically:
@@ -28,6 +28,13 @@ Use the same `HERDR_APP_HOME` value for `herdr-app status`, `herdr-app shot`,
   and Automations panel buttons added. `layouts/main-edited.json` uses it and
   adds `files`, `changes`, `search`, and `automations` to the `panel-body`
   stack plus the 0x0 Search key block.
+- Its plus button opens `mods/new-menu-personal`, which shows Codex, Claude
+  Code and OpenCode in that order. `programs.json` configures the Codex
+  launcher with the xlarge model, high reasoning and approve-for-me.
+- Codex and Claude Code in that menu open native herdr-chat tabs through the
+  `new-chat` commands. OpenCode remains a terminal launch because herdr-chat
+  0.8.0 does not support it. `data/herdr-chat/settings.json` gives Codex chats
+  the xlarge model, high reasoning and approve-for-me.
 - `herdr-chat` 0.8.0 is installed at `~/.local/share/herdr-chat/current`. Its
   mods are `chat`, `new-chat`, `chat-agents`, `chat-side`, and `chat-menu`;
   `cmd-i` opens the launcher. The layout uses `chat-side` for the agents part
@@ -43,9 +50,10 @@ Use the same `HERDR_APP_HOME` value for `herdr-app status`, `herdr-app shot`,
   bound to `cmd-ctrl-f` in `keys.json`. Its inert block lives in the 8 px
   `work-bottom` spacer of `layouts/main-edited.json`, keeping a live
   `nextCommand()` listener that calls `window.toggle_fullscreen()`.
-- `keys.json` binds `cmd-shift-t` to `tab.new` with
-  `codex --no-daemon --model enablers/xlarge --approve-for-me`, plus the
-  Power Tools editor/file/search and herdr-chat keys.
+- `keys.json` binds `cmd-shift-t` to `new-chat.codex`, opening a Codex chat
+  tab with the xlarge model, high reasoning and approve-for-me from
+  `data/herdr-chat/settings.json`, plus the Power Tools
+  editor/file/search and herdr-chat keys.
 - `shared.json` selects `main-edited` as the active layout.
 - Removed at the user's request: `branch-changes`, `files-edited`, and
   `win98`. Herdr may recreate the shipped `win98` mod, layout, and theme on its

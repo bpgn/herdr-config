@@ -1,0 +1,7 @@
+{
+  "programs": {
+    "codex": {
+      "run": ["codex", "--no-daemon", "--model", "enablers/xlarge", "-c", "model_reasoning_effort=high", "--approve-for-me"]
+    }
+  }
+}
