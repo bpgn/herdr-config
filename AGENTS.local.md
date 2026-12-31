@@ -1,6 +1,7 @@
 # Local Herdr app notes
 
-After activation, edit ~/.herdr/config. The default app home links there. Run commands with:
+This directory is the canonical Herdr desktop app home for this workspace. It
+was copied from `~/.config/herdr-app` on 2026-12-30 and is designed to run with:
 
 ```sh
 HERDR_APP_HOME=~/.herdr/config herdr-app
@@ -18,16 +19,20 @@ Use the same `HERDR_APP_HOME` value for `herdr-app status`, `herdr-app shot`,
 ## User-owned customization
 
 - `mods/files-edited` is the custom Files browser. It extends the shipped
-  `files` mod with the Material icon theme and shell highlighting for .tf, .tfvars, .tofu and .hcl.
+  `files` mod with the Material icon theme and HCL/OpenTofu syntax support.
   It must remain self-contained: reference assets under
   `mods/files-edited/`, never under `mods/files/`.
 - `mods/branch-changes` is the custom Changes browser. It adds an
-  `Uncommitted` / `Branch` switch. `Branch` mode compares the working tree (including untracked files) with the merge base of HEAD and the
+  `Uncommitted` / `Branch` switch. `Branch` mode compares `HEAD` with the
   repository's default branch (`origin/HEAD`, then `origin/main`,
   `origin/master`, `main`, or `master`).
 - `layouts/main-edited.json` is the personal main layout. Its Files panel uses
   `files-edited`, and its Changes panel uses `branch-changes`.
-- Select `main-edited` after activation. Herdr stores the selection locally in `shared.json`.
+- `mods/fullscreen-shortcut` supplies the `fullscreen-shortcut.toggle` command
+  bound to `cmd-ctrl-f` in `keys.json`. Its inert block lives in the 8 px
+  `work-bottom` spacer of `layouts/main-edited.json`, keeping a live
+  `nextCommand()` listener that calls `window.toggle_fullscreen()`.
+- `shared.json` selects `main-edited` as the active layout.
 
 ## Maintenance rules
 

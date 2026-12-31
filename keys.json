@@ -4,7 +4,20 @@
     "cmd-h": "app.hide",
     "cmd-alt-h": "app.hide_others",
     "cmd-m": "window.minimize",
+    "cmd-ctrl-f": "fullscreen-shortcut.toggle",
     "cmd-t": "tab.new",
+    "cmd-shift-t": {
+      "command": "tab.new",
+      "args": {
+        "argv": [
+          "codex",
+          "--no-daemon",
+          "--model",
+          "enablers/xlarge",
+          "--approve-for-me"
+        ]
+      }
+    },
     "cmd-w": "tab.close",
     "ctrl-tab": "tab.next",
     "ctrl-shift-tab": "tab.prev",

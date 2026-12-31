@@ -18,3 +18,5 @@
 /themes/*
 .DS_Store
 *.error
+
+!/mods/fullscreen-shortcut/
