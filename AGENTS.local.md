@@ -1,7 +1,7 @@
 # Local Herdr app notes
 
-This directory is the canonical Herdr desktop app home for this workspace. It
-was copied from `~/.config/herdr-app` on 2026-12-30 and is designed to run with:
+After activation, edit `~/.herdr/config`. The default app home links there.
+Run commands with:
 
 ```sh
 HERDR_APP_HOME=~/.herdr/config herdr-app
@@ -32,6 +32,8 @@ Use the same `HERDR_APP_HOME` value for `herdr-app status`, `herdr-app shot`,
   bound to `cmd-ctrl-f` in `keys.json`. Its inert block lives in the 8 px
   `work-bottom` spacer of `layouts/main-edited.json`, keeping a live
   `nextCommand()` listener that calls `window.toggle_fullscreen()`.
+- `keys.json` binds `cmd-shift-t` to `tab.new` with
+  `codex --no-daemon --model enablers/xlarge --approve-for-me`.
 - `shared.json` selects `main-edited` as the active layout.
 
 ## Maintenance rules
@@ -48,6 +50,7 @@ Use the same `HERDR_APP_HOME` value for `herdr-app status`, `herdr-app shot`,
   ```sh
   HERDR_APP_HOME="$PWD" herdr-app check mods/files-edited
   HERDR_APP_HOME="$PWD" herdr-app check mods/branch-changes
+  HERDR_APP_HOME="$PWD" herdr-app check mods/fullscreen-shortcut
   ```
 
 - Live sockets, lock files, and telemetry counters are runtime state and should
