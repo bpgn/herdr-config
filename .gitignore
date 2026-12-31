@@ -30,6 +30,10 @@
 .DS_Store
 *.error
 
+# Runtime state, never committed.
+*.sock
+*.lock
+
 !/mods/fullscreen-shortcut/
 !/mods/new-menu-personal/
 
